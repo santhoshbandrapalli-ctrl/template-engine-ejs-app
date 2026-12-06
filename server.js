@@ -1,4 +1,7 @@
-import express from "express";
+﻿import express from "express";
+import path from "path";
+import { fileURLToPath } from "url";
+import "ejs";
 import {
   createProduct,
   readProducts,
@@ -12,34 +15,39 @@ import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 
 dotenv.config();
-await connectDB(process.env.MONGO_URI, process.env.DB_NAME);
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 const PORT = process.env.PORT || 9999;
 
 app.set("view engine", "ejs");
-app.use(express.urlencoded({ extended: true }));
+app.set("views", path.join(__dirname, "views"));
 
-//CRUD operations for products
-// Route to render the product form for adding a new product
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    res.status(500).render("error", { error: error.message });
+  }
+});
+
 app.get("/product-form", createProductForm);
-// Route to handle adding a new product
 app.post("/add-product", createProduct);
-
-// Route to display all products
 app.get("/", readProducts);
-// Route to display a single product
 app.get("/product/:id", readProductById);
-
-// Route to render the product form for editing an existing product
 app.get("/product-form/:id", updateProductForm);
-// Route to handle updating an existing product
 app.post("/add-product/:id", updateProduct);
-
-// Route to handle deleting a product
 app.get("/delete-product/:id", deleteProduct);
 
-app.listen(PORT, () => {
-  console.log(`Server is running at http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  connectDB().then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server is running at http://localhost:${PORT}`);
+    });
+  });
+}
+
+export default app;
